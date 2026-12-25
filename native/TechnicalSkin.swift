@@ -106,7 +106,7 @@ private struct SignalDeck: View {
                 Text("BPM").foregroundStyle(TechnicalPlayer.dim)
                 TextField("BPM", value: Binding(get: { player.bpm }, set: { player.bpm = $0; player.bpmIsEstimate = false }), format: .number.precision(.fractionLength(2)))
                     .textFieldStyle(.roundedBorder).frame(width: 58)
-                    .onChange(of: player.bpm) { _, value in
+                    .onValueChange(of: player.bpm) { _, value in
                         if !value.isFinite || value < 0 || value > 250 { player.bpm = 0 }
                     }.accessibilityLabel("Deck \(name) original BPM")
                 Button("½") { player.bpm /= 2; player.bpmIsEstimate = false }
@@ -138,7 +138,7 @@ private struct SignalDeck: View {
                     .disabled(!player.loaded || player.analyzing)
             }.font(.system(size: 9))
         }.padding(.horizontal, 24).padding(.vertical, 12)
-        .onChange(of: player.path) { _, _ in taps = [] }
+        .onValueChange(of: player.path) { _, _ in taps = [] }
     }
 }
 

@@ -222,7 +222,7 @@ struct BoomboxPlayer: View {
                         .font(.system(size: 5, weight: .medium, design: .monospaced)).lineLimit(1)
                 }.foregroundStyle(.white).shadow(color: .black, radius: 1.2)
                     .frame(width: 126, height: 22).position(x: 179, y: 47).allowsHitTesting(false)
-                    .contentTransition(.opacity)
+                    .opacityContentTransition()
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: player.title)
                 hit("Toggle live spectrum", width: 138, height: 28) { player.spectrumVisible.toggle() }.position(x: 179, y: 47)
                 transport("gobackward.10", label: "Back 10 seconds", size: 23) { player.seek(to: player.position - 10) }.position(x: 155, y: 113)

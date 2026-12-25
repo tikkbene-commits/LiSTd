@@ -556,7 +556,7 @@ struct CyberMarquee: View {
             .clipped()
             .background(label(fixed: true).hidden().background(GeometryReader { measure in
                 Color.clear.onAppear { textWidth = measure.size.width }
-                    .onChange(of: measure.size.width) { _, width in textWidth = width }
+                    .onValueChange(of: measure.size.width) { _, width in textWidth = width }
             }))
         }
         .accessibilityElement().accessibilityLabel(text)
@@ -693,8 +693,9 @@ struct CyberPlayer: View {
                 scrub = nil
             })
         .focusable(player.loaded)
-        .onKeyPress(.leftArrow) { player.seek(to: player.position - 5); return .handled }
-        .onKeyPress(.rightArrow) { player.seek(to: player.position + 5); return .handled }
+        .arrowKeys(
+                   left: { player.seek(to: player.position - 5) },
+                   right: { player.seek(to: player.position + 5) })
         .accessibilityElement()
         .accessibilityLabel("Track position")
         .accessibilityValue("\(CratePlayer.clock(player.position)) of \(CratePlayer.clock(player.duration))")
@@ -750,11 +751,12 @@ struct CyberPlayer: View {
         })
         .focusable()
         .focused($volumeFocused)
-        .focusEffectDisabled()
-        .onKeyPress(.upArrow) { player.volume = min(1, player.volume + 0.05); return .handled }
-        .onKeyPress(.rightArrow) { player.volume = min(1, player.volume + 0.05); return .handled }
-        .onKeyPress(.downArrow) { player.volume = max(0, player.volume - 0.05); return .handled }
-        .onKeyPress(.leftArrow) { player.volume = max(0, player.volume - 0.05); return .handled }
+        .hiddenFocusEffect()
+        .arrowKeys(
+                   up: { player.volume = min(1, player.volume + 0.05) },
+                   down: { player.volume = max(0, player.volume - 0.05) },
+                   left: { player.volume = max(0, player.volume - 0.05) },
+                   right: { player.volume = min(1, player.volume + 0.05) })
         .accessibilityElement()
         .accessibilityLabel("Volume")
         .accessibilityValue("\(Int((player.volume * 100).rounded())) percent")

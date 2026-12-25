@@ -16,6 +16,13 @@ the graphical window, without requiring routine Terminal use.
 - The development workspace is `/Users/tikkbene/Desktop/MUSIC`; its root app stays
   beside Python source. `./package-crate` builds a separate self-contained sharing
   universal archive at `release/LiStD-Mac.zip`, for Intel/Apple Silicon and macOS 14+.
+  `./package-crate --intel-macos12` builds the separate Intel-only macOS 12+ archive
+  `release/LiStD-Mac-Intel-macOS12.zip` (see SHARING.md). The Swift source builds for
+  both: newer SwiftUI calls go through `native/Compat.swift`, which uses the macOS 13/14
+  API when present and a macOS 12 equivalent otherwise. On macOS 12, arrow keys do not
+  move the custom Cyber/Limehead knobs and sliders, and the collection menu opens from
+  the Track cell. Only that download (Info.plist `LiSTdVariant` = `intel-macos12`) shows a
+  one-time first-open note (`FirstOpenNote`, `listd.firstOpenNoteShown`).
   The release app uses `~/Music/LiSTd` for each recipient's data and downloads.
 - Move audio files instead of creating copies. Never change `juan music` without an
   explicit request. Reuse qualifying existing files rather than downloading again.
@@ -501,15 +508,15 @@ and strict deep signature verification after extraction.
 .music-sorter/audio-env/bin/python -m unittest discover -s tests -v
 
 # Native skin/logo check after visual changes.
-swiftc -parse-as-library native/CrateSkin.swift native/CratePlayer.swift native/BoomboxSkin.swift native/AudioSpectrum.swift native/CyberSkin.swift tests/check_crate_skin.swift -o .music-sorter/build/check-skin
+swiftc -parse-as-library native/CrateSkin.swift native/CratePlayer.swift native/BoomboxSkin.swift native/AudioSpectrum.swift native/CyberSkin.swift native/Compat.swift tests/check_crate_skin.swift -o .music-sorter/build/check-skin
 .music-sorter/build/check-skin
 
 # Cyber control interaction check (offscreen window, synthetic mouse events).
-swiftc -parse-as-library native/CratePlayer.swift native/AudioSpectrum.swift native/CyberSkin.swift tests/check_cyber_player.swift -o .music-sorter/build/check-cyber-player
+swiftc -parse-as-library native/CratePlayer.swift native/AudioSpectrum.swift native/CyberSkin.swift native/Compat.swift tests/check_cyber_player.swift -o .music-sorter/build/check-cyber-player
 .music-sorter/build/check-cyber-player
 
 # Limehead render + control check (offscreen window, synthetic mouse events).
-swiftc -parse-as-library native/CratePlayer.swift native/AudioSpectrum.swift native/CyberSkin.swift native/Collection.swift native/LimeheadSkin.swift native/LimeheadTrace.swift tests/check_limehead.swift -o .music-sorter/build/check-limehead
+swiftc -parse-as-library native/CratePlayer.swift native/AudioSpectrum.swift native/CyberSkin.swift native/Collection.swift native/LimeheadSkin.swift native/LimeheadTrace.swift native/Compat.swift tests/check_limehead.swift -o .music-sorter/build/check-limehead
 .music-sorter/build/check-limehead
 
 # Muted native playback checks using temporary generated WAV files.

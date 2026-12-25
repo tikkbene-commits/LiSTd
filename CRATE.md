@@ -328,17 +328,17 @@ Run deterministic checks without making real downloads:
 Check the native skin/logo render after visual changes:
 
 ```sh
-swiftc -parse-as-library native/CrateSkin.swift native/CratePlayer.swift native/BoomboxSkin.swift native/AudioSpectrum.swift native/CyberSkin.swift tests/check_crate_skin.swift -o .music-sorter/build/check-skin
+swiftc -parse-as-library native/CrateSkin.swift native/CratePlayer.swift native/BoomboxSkin.swift native/AudioSpectrum.swift native/CyberSkin.swift native/Compat.swift tests/check_crate_skin.swift -o .music-sorter/build/check-skin
 .music-sorter/build/check-skin
-swiftc -parse-as-library native/CratePlayer.swift native/AudioSpectrum.swift native/CyberSkin.swift tests/check_cyber_player.swift -o .music-sorter/build/check-cyber-player
+swiftc -parse-as-library native/CratePlayer.swift native/AudioSpectrum.swift native/CyberSkin.swift native/Compat.swift tests/check_cyber_player.swift -o .music-sorter/build/check-cyber-player
 .music-sorter/build/check-cyber-player
-swiftc -parse-as-library native/CratePlayer.swift native/AudioSpectrum.swift native/CyberSkin.swift native/Collection.swift native/LimeheadSkin.swift native/LimeheadTrace.swift tests/check_limehead.swift -o .music-sorter/build/check-limehead
+swiftc -parse-as-library native/CratePlayer.swift native/AudioSpectrum.swift native/CyberSkin.swift native/Collection.swift native/LimeheadSkin.swift native/LimeheadTrace.swift native/Compat.swift tests/check_limehead.swift -o .music-sorter/build/check-limehead
 .music-sorter/build/check-limehead
 
 # Playback checks (muted, generated temporary audio; no downloads).
 swiftc -parse-as-library native/CratePlayer.swift native/AudioSpectrum.swift tests/check_crate_player.swift -o .music-sorter/build/check-player
 .music-sorter/build/check-player
-swiftc -parse-as-library native/CratePlayer.swift native/AudioSpectrum.swift native/TechnicalSkin.swift tests/check_dual_deck.swift -o .music-sorter/build/check-dual-deck
+swiftc -parse-as-library native/CratePlayer.swift native/AudioSpectrum.swift native/TechnicalSkin.swift native/Compat.swift tests/check_dual_deck.swift -o .music-sorter/build/check-dual-deck
 .music-sorter/build/check-dual-deck
 swiftc -parse-as-library native/SoulseekAccount.swift tests/check_keychain_startup.swift -o .music-sorter/build/check-keychain-startup
 .music-sorter/build/check-keychain-startup

@@ -11,7 +11,7 @@ A native Mac app for collecting, organizing and auditioning music for your next 
 
 **macOS 14+ · Apple Silicon & Intel · MIT licensed**
 
-[**Download for Mac**](https://github.com/tikkbene-commits/LiSTd/releases/latest/download/LiSTd-Mac.zip) · [Installation guide](INSTALL.md) · [User guide](CRATE.md) · [Report a bug](https://github.com/tikkbene-commits/LiSTd/issues)
+[**Download for Mac**](https://github.com/tikkbene-commits/LiSTd/releases/latest/download/LiSTd-Mac.zip) · [Intel Mac on macOS 12](https://github.com/tikkbene-commits/LiSTd/releases/download/v1.5.0-intel-macos12/LiStD-Mac-Intel-macOS12.zip) · [Installation guide](INSTALL.md) · [User guide](CRATE.md) · [Report a bug](https://github.com/tikkbene-commits/LiSTd/issues)
 
 <img src="docs/images/amped.png" alt="LiStD’s Amped skin: a blue boombox with red lettering, playback controls and a pitch fader" width="760">
 
@@ -94,7 +94,25 @@ Installing the executable does not start a download or configure an account.
    Close other Soulseek clients using the same account before signing in or downloading.
 
 One universal download supports **Intel and Apple Silicon Macs running macOS 14 or newer**.
-Windows, Linux and older macOS releases are not supported. Managed Macs may block
+Windows, Linux and macOS releases before 12 are not supported.
+
+### Intel Mac on macOS 12 Monterey
+
+Older Intel Macs that stop at **macOS 12 Monterey**, such as a 2016–2017 MacBook Pro, have a
+separate download:
+
+**[Download LiStD for Intel Mac, macOS 12 (LiStD-Mac-Intel-macOS12.zip)](https://github.com/tikkbene-commits/LiSTd/releases/download/v1.5.0-intel-macos12/LiStD-Mac-Intel-macOS12.zip)**
+
+Install it the same way as the steps above. It is built from the same LiStD 1.5 source,
+for Intel only, and runs on macOS 12 or newer. Apple Silicon Macs and Macs on macOS 14 or
+newer should use the main download. Differences on macOS 12:
+
+- Arrow keys do not move the custom knobs and sliders in the Cyber and Limehead skins;
+  drag them with the mouse or trackpad instead.
+- In the collection list, right-click a track's title to open its menu.
+
+Testing so far was automated and ran under Rosetta on an Apple Silicon Mac; it has not
+yet been confirmed on a physical Intel Mac running macOS 12. Managed Macs may block
 the first-open approval. See the [full installation guide and troubleshooting](INSTALL.md).
 
 ## Your first tracklist
@@ -248,7 +266,7 @@ example audio. To regenerate them without accessing a personal library or accoun
 
 ```sh
 mkdir -p .music-sorter/build
-swiftc -O -parse-as-library native/CrateSkin.swift native/CratePlayer.swift native/BoomboxSkin.swift native/AudioSpectrum.swift native/TechnicalSkin.swift native/CyberSkin.swift native/Collection.swift native/LimeheadSkin.swift native/LimeheadTrace.swift scripts/render_readme.swift -o .music-sorter/build/render-readme
+swiftc -O -parse-as-library native/CrateSkin.swift native/CratePlayer.swift native/BoomboxSkin.swift native/AudioSpectrum.swift native/TechnicalSkin.swift native/CyberSkin.swift native/Collection.swift native/LimeheadSkin.swift native/LimeheadTrace.swift native/Compat.swift scripts/render_readme.swift -o .music-sorter/build/render-readme
 .music-sorter/build/render-readme docs/images
 ```
 

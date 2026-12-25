@@ -1,4 +1,8 @@
-"""Audit both runtimes, then exercise the shipped pipeline without host dependencies."""
+"""Audit every bundled runtime, then exercise the shipped pipeline without host dependencies.
+
+Checks the universal macOS 14 download and the separate Intel macOS 12 download alike;
+the expected architectures and minimum macOS come from the bundle itself.
+"""
 import array
 import contextlib
 import csv
@@ -16,13 +20,22 @@ import tempfile
 from unittest.mock import patch
 import wave
 
-ARCHITECTURES = ('arm64', 'x86_64')
+VARIANTS = {None: (('arm64', 'x86_64'), '14.0'), 'intel-macos12': (('x86_64',), '12.0')}
 MAGIC = (b'\xcf\xfa\xed\xfe', b'\xce\xfa\xed\xfe', b'\xca\xfe\xba\xbe', b'\xbe\xba\xfe\xca')
 
 
-def audit(app):
+def variant(app):
     plist = plistlib.loads((app/'Contents/Info.plist').read_bytes())
-    assert plist['LiSTdStandalone'] and plist['LSMinimumSystemVersion'] == '14.0'
+    architectures, minimum = VARIANTS[plist.get('LiSTdVariant')]
+    assert plist['LiSTdStandalone'] and plist['LSMinimumSystemVersion'] == minimum, plist
+    backends = tuple(sorted(path.name for path in (app/'Contents/Resources/backend').iterdir()))
+    assert backends == architectures, (backends, architectures)
+    return architectures, minimum
+
+
+def audit(app):
+    architectures, minimum = variant(app)
+    newest = tuple(int(part) for part in minimum.split('.'))
     for path in app.rglob('*'):
         assert path.name not in {'sockseek.conf', 'catalog.json', 'job.json', '.DS_Store'}, path
         if path.is_symlink():
@@ -41,10 +54,10 @@ def audit(app):
             assert dependency.startswith(('/System/', '/usr/lib/', '@')), (path, dependency)
         versions = subprocess.check_output(['/usr/bin/vtool', '-show-build', str(path)], text=True)
         for version in re.findall(r'(?:minos\s+|cmd LC_VERSION_MIN_MACOSX\s+cmdsize \d+\s+version\s+)(\d+(?:\.\d+)*)', versions):
-            assert int(version.split('.')[0]) <= 14, (path, version)
+            assert tuple(int(part) for part in version.split('.')) <= newest, (path, version, minimum)
         architectures = subprocess.check_output(['/usr/bin/lipo', '-archs', str(path)], text=True).split()
         relative = path.relative_to(app).parts
-        expected = (relative[3],) if relative[:3] == ('Contents', 'Resources', 'backend') else ARCHITECTURES
+        expected = (relative[3],) if relative[:3] == ('Contents', 'Resources', 'backend') else architectures
         assert set(expected).issubset(architectures), (path, architectures, expected)
 
 
@@ -145,9 +158,10 @@ def main():
         folder = Path(directory).resolve()
         moved = folder/'Moved app with spaces – LiStD.app'
         shutil.copytree(app, moved, symlinks=True)
-        for architecture in ARCHITECTURES:
+        architectures, minimum = variant(app)
+        for architecture in architectures:
             exercise(moved, architecture, folder, app)
-    print('Universal standalone bundle audit and both architecture checks passed.')
+    print(f'Standalone bundle audit (macOS {minimum}+) and {", ".join(architectures)} checks passed.')
 
 
 if __name__ == '__main__':

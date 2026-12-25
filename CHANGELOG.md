@@ -5,6 +5,49 @@ decisions, validation performed and any checks skipped. Keep this history factua
 the initial entries below summarize retained source, local records and this session,
 rather than reconstruct every past chat message.
 
+## 2026-12-25 — Separate Intel macOS 12 download
+
+- User request: a version for their 2016 15-inch MacBook Pro (quad-core Intel Core i7,
+  Intel HD Graphics 530), which cannot update past macOS 12.7.6 Monterey, published as
+  a separate download, described in the README with a direct link. Only that download
+  shows a one-time first-open note: "made for baby huggskiisses<3".
+- The universal macOS 14+ download is unchanged. `./package-crate --intel-macos12` builds
+  `release/LiStD-Mac-Intel-macOS12.zip`: an x86_64-only app with a macOS 12.0 deployment
+  target, Info.plist `LSMinimumSystemVersion` 12.0 and `LiSTdVariant` `intel-macos12`.
+- Swift: the same source builds both downloads. `native/Compat.swift` wraps the newer
+  SwiftUI calls (`onChange` with old/new values, `ContentUnavailableView`,
+  `scrollContentBackground`, `contentTransition`, `onKeyPress`, `focusEffectDisabled`);
+  macOS 14 uses them unchanged. The collection table has a macOS 13+ form (row menu) and a
+  macOS 12 form (menu on the Track cell). A launcher picks the macOS 13+ app with
+  `defaultSize` or a macOS 12 app using an ideal content size. The Limehead list hides
+  scrollbars with `showsIndicators: false`, which works on every version.
+- macOS 12 limitations: arrow keys do not move the custom Cyber/Limehead knobs and
+  sliders (mouse and trackpad work); the collection menu opens from the Track cell.
+- Backend: Apple's command-line-tools Python 3.9 (frozen into the universal download)
+  requires macOS 14, so this download freezes python-build-standalone CPython 3.12.16
+  (SHA-256 pinned, macOS 10.15+). Wheels are chosen for `macosx_12_0_x86_64` from
+  `requirements-package-intel-macos12.txt`, keeping NumPy 1.26.4, Numba 0.60.0, llvmlite
+  0.43.0 and librosa 0.11.0, with SciPy 1.13.1 and scikit-learn 1.6.1 as in development.
+  The build environment is recreated each run. FFmpeg is built with a macOS 12.0 target in
+  its own cache folder. Sockseek 3.0.6 osx-x64 already targets macOS 12.
+- `scripts/check_package.py` reads the expected architectures and minimum macOS from the
+  bundle and rejects any binary declaring a newer minimum. `scripts/package_licenses.py`
+  works on Python 3.10+, copies each package's metadata file as shipped, and fetches the
+  license of the Python actually frozen (3.9.6 universal, 3.12.16 macOS 12).
+- Documented check commands now include `native/Compat.swift`.
+- Validation: both targets type-check (x86_64 macOS 12.0, arm64 macOS 14.0).
+  `./package-crate --intel-macos12` passed the bundle audit (every Mach-O file declares
+  macOS 12.0 or older) and the sandboxed x86_64 pipeline under Rosetta (clean HOME,
+  read-only relocated bundle, no network/host tools: analysis, mock transfer, frozen
+  callback, sorting, relabel/index update and restart). The extracted ZIP is x86_64,
+  minos 12.0, and passes strict deep signature verification. Launched under Rosetta, the
+  app opened and set the first-open flag; a screenshot was not possible (no screen
+  recording permission), so the note's appearance was not seen. All 47 Python tests
+  pass on the Intel Python 3.12 environment. Skin, Cyber control (including arrow keys),
+  Limehead and dual-deck checks pass on the macOS 14 build.
+  Not tested: a physical Intel Mac running macOS 12, and the universal download was not
+  rebuilt in this change.
+
 ## 2026-11-25 — Save password checkbox; stay signed in after relaunch
 
 - User request: stop asking for the Soulseek login every time the app opens, and save
