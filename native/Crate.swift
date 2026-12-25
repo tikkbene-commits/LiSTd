@@ -76,6 +76,7 @@ struct ReviewAudioInfo: Decodable {
     @Published var jobs: [ImportJob] = []
     @Published var library: [LibraryTrack] = []
     @Published var selection = "import"
+    @Published var importing = false
     @Published var error: String?
     @Published var ready = false
     @Published var configured = false
@@ -222,7 +223,10 @@ struct ReviewAudioInfo: Decodable {
     }
 
     func importRequest(_ args: [String], text: String? = nil, automatic: Bool) {
+        guard !importing else { return }
+        importing = true
         request(args, input: text) { result in
+            self.importing = false
             do {
                 let job = try JSONDecoder().decode(ImportJob.self, from: result.get())
                 self.selection = job.id
@@ -772,7 +776,7 @@ struct CrateView: View {
                 .onDrop(of: [UTType.fileURL.identifier, UTType.plainText.identifier], isTargeted: $targeted, perform: handleDrop)
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("Or paste a tracklist").font(.system(size: 13, weight: .semibold))
+                        Text("Or paste a tracklist or Bandcamp links").font(.system(size: 13, weight: .semibold))
                         Spacer()
                         Button("Open provided set", action: model.showExample).font(.system(size: 12))
                     }
@@ -783,7 +787,7 @@ struct CrateView: View {
                         .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.16)))
                         .accessibilityLabel("Tracklist text")
-                    Text("Example: 0:00:00 Easy - Freedom Satellite").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text("Example: 0:00:00 Easy - Freedom Satellite\nBandcamp: one album or track link per line; text order is not used.").font(.system(size: 11)).foregroundStyle(.secondary)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 12)], spacing: 12) {
                     TextField("Import name", text: $name).textFieldStyle(.roundedBorder).frame(maxWidth: 210)
@@ -801,9 +805,9 @@ struct CrateView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Toggle("Download and organize automatically", isOn: $automatic).toggleStyle(.checkbox)
                     Spacer()
-                    Button(automatic ? "Download & organize" : "Import for review") {
+                    Button(model.importing ? "Reading tracklist…" : automatic ? "Download & organize" : "Import for review") {
                         model.importText(text, name: name, order: order, minimum: minimum, automatic: automatic)
-                    }.buttonStyle(.borderedProminent).controlSize(.large).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !model.ready)
+                    }.buttonStyle(.borderedProminent).controlSize(.large).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !model.ready || model.importing)
                 }
                 Text("CSV artist, title and duration fields are preserved. Set timestamps are cue points, not track lengths.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
@@ -855,7 +859,7 @@ struct CrateView: View {
                         Button("Confirm all files to review (\(job.reviewFiles))…") { confirmAllJob = job }
                             .disabled(job.reviewFiles == 0)
                         Button("Show new folders") { folderJobID = job.id; model.selection = "folders" }
-                        if let url = URL(string: job.source), !job.source.isEmpty { Link("View source set", destination: url) }
+                        if let url = URL(string: job.source), !job.source.isEmpty { Link("View source", destination: url) }
                     }.disabled(model.working || model.jobs.contains { $0.status == "running" })
                 }
             }.padding(.horizontal, 12).padding(.top, 8)
