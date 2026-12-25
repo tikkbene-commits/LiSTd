@@ -187,18 +187,36 @@ Imports queue within the running app. Stop cancels the current import. Closing
 the last window quits the app and requests cancellation of running imports.
 Interrupted imports remain available for Retry unfinished on reopening.
 
-### Bandcamp links
+### Music links
 
-Paste the link of a public Bandcamp album or track instead of a tracklist, one per
-line, up to 20. LiStD reads the artist, titles and track lengths from the page and
-creates a normal import. **Text order** is not used. If you leave the default import
-name, the release name is used. Album and track links on an artist's own domain also
-work when they include `https://`.
+Paste public links instead of a tracklist, one per line, up to 20 links and 500 tracks.
+You can mix services.
 
-No Bandcamp sign-in is used, and no audio comes from Bandcamp: tracks are searched
-through Soulseek like any other import. Playlists (which need a signed-in fan account),
-wishlists, purchases and artist pages are not supported. Reading a link depends on
-Bandcamp's page layout and can stop working if it changes.
+| Service | Links that work |
+| --- | --- |
+| Spotify | Tracks, albums, public playlists (first 100 tracks only) |
+| YouTube / YouTube Music | Videos, public playlists, mixes with a timestamped tracklist in the description |
+| SoundCloud | Tracks, public playlists, mixes with a timestamped tracklist in the description |
+| Apple Music | Songs, albums, public playlists |
+| Deezer | Tracks, albums, public playlists |
+| Bandcamp | Albums and tracks, including an artist's own domain with `https://` |
+
+LiStD reads artist, title and, where reliable, track length from the public page, then
+creates a normal import. No sign-in to these services is used and no audio comes from
+them: tracks are searched through Soulseek. If you leave the default import name, the
+playlist or release name is used. A name ending in **(100 of 150 tracks)** means the
+other tracks could not be read, for example because Spotify shows only the first 100.
+
+- **Mixes:** set **Text order** to match the description. Unidentified "ID" tracks are left
+  out. A video or upload longer than 20 minutes without a tracklist is not imported.
+- **YouTube songs:** artist and title come from the video title, so check them. Lengths are
+  used only for official "Topic" uploads, since music videos often run longer.
+- **Several artists:** Spotify tracks are searched by the first artist; all are kept in the
+  `Artists` field.
+- **Not supported:** private playlists, artist/profile pages, Bandcamp playlists and
+  wishlists, Tidal and Beatport.
+
+Reading depends on each site's page layout and can stop working if a site changes.
 
 ## What happens automatically
 

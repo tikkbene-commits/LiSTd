@@ -245,6 +245,7 @@ live peer availability and rate limits remain dependent on Soulseek.
 | `STANDALONE_QA.md` | Architecture/runtime validation evidence and remaining distribution limits |
 | `requirements-crate.txt` | Pinned librosa 0.11.0 and NumPy/Numba/llvmlite runtime |
 | `tests/test_crate_backend.py` | Parser, pipeline, quality/identity rejection, library preservation and label/index-update checks |
+| `tests/test_music_links.py` | Link recognition, each service's page data, mix descriptions, partial lists and page errors |
 | `tests/test_music_sorter.py` | Tempo, naming, incremental sorting, collisions, moves, watch and undo checks |
 | `tests/check_crate_skin.swift` | Silverwave emblem, blue/red boombox and Cyber landmark-colour/transparency/volume-ring render checks |
 | `tests/check_cyber_player.swift` | Real mouse clicks/drags on every Cyber control in an offscreen window (muted, generated silence) |
@@ -312,16 +313,23 @@ When changing behavior, follow its callers across the Swift UI, backend, organiz
 tests and docs. For folder changes, preserve the catalog IDs, manual overrides,
 recovery history, import paths and app-owned Sockseek index paths together.
 
-## Bandcamp link imports
+## Music link imports
 
-`create_job` checks `bandcamp_links(text)` first: only when every nonempty line is a link
-does it fetch pages and replace the text with CSV (`Artist,Title,Length,Album,SourceURL`);
-everything then follows the normal CSV path, and `original.txt` holds that CSV. Data comes
-from the page's `data-tralbum` attribute (undocumented; may change). `fetch_page` uses
-`/usr/bin/curl` because the frozen Python has no CA certificates. A zero duration means
-unknown. No Bandcamp account, cookies or audio are used. Bandcamp playlists require a
-signed-in fan account and are rejected with a message, as are artist/wishlist pages.
-The user chose link import over purchase downloads and buy links (2026-12-25).
+`music_links.py` turns pasted public links into CSV before parsing. `create_job` calls
+`find_links(text)`; only text made entirely of links is treated this way, then
+`tracklist(links, order)` returns CSV (`Artist,Title,Length,Album,Artists,SetStart,SourceURL`)
+and a name, and everything follows the normal CSV path (`original.txt` holds that CSV).
+One reader per service, all undocumented page data that may change: Spotify embed
+`__NEXT_DATA__` (100-track limit), YouTube `ytInitialPlayerResponse` / `ytInitialData` plus
+browse continuations, SoundCloud `__sc_hydration` plus `api-v2` with the page's client id,
+Apple Music `serialized-server-data` plus the iTunes lookup API, Deezer's public API, and
+Bandcamp `data-tralbum`. `fetch` uses `/usr/bin/curl` because the frozen Python has no CA
+certificates. No accounts, cookies or audio are used. Decisions: main artist is searched
+(credits kept in `Artists`); YouTube length only for " - Topic" channels because
+verification allows 3 seconds; uploads over 20 minutes need a timestamped description;
+unread tracks are shown as "(N of M tracks)" in the import name. Beatport blocks automated
+reads, Tidal's tested public pages returned 404, and Bandcamp playlists need a login.
+The user chose link import over Bandcamp purchase downloads and buy links (2026-12-25).
 
 ## Download and sorting contract
 

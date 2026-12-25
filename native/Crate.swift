@@ -776,7 +776,7 @@ struct CrateView: View {
                 .onDrop(of: [UTType.fileURL.identifier, UTType.plainText.identifier], isTargeted: $targeted, perform: handleDrop)
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("Or paste a tracklist or Bandcamp links").font(.system(size: 13, weight: .semibold))
+                        Text("Or paste a tracklist or music links").font(.system(size: 13, weight: .semibold))
                         Spacer()
                         Button("Open provided set", action: model.showExample).font(.system(size: 12))
                     }
@@ -787,7 +787,7 @@ struct CrateView: View {
                         .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.16)))
                         .accessibilityLabel("Tracklist text")
-                    Text("Example: 0:00:00 Easy - Freedom Satellite\nBandcamp: one album or track link per line; text order is not used.").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text("Example: 0:00:00 Easy - Freedom Satellite\nLinks: Spotify, YouTube, SoundCloud, Apple Music, Deezer or Bandcamp, one per line. Text order applies to mixes with timestamps.").font(.system(size: 11)).foregroundStyle(.secondary)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 12)], spacing: 12) {
                     TextField("Import name", text: $name).textFieldStyle(.roundedBorder).frame(maxWidth: 210)
