@@ -23,6 +23,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote
 
+import music_links
 import music_sorter as sorter
 
 ROOT = Path(__file__).resolve().parent
@@ -232,7 +233,14 @@ def parse_tracklist(text, order='artist-title'):
     return rows, fields
 
 
+DEFAULT_NAMES = {'', 'New set', 'New import', 'Untitled import'}
+
+
 def create_job(root, text, name, order, minimum):
+    links = music_links.find_links(text)
+    if links:
+        text, release = music_links.tracklist(links, order)
+        name = release if name.strip() in DEFAULT_NAMES else name
     rows, fields = parse_tracklist(text, order)
     job = {'id': uuid.uuid4().hex[:12], 'name': name.strip() or 'Untitled import',
            'created': time.time(), 'status': 'queued', 'minimum': minimum, 'tracks': rows,

@@ -186,7 +186,7 @@ def main():
     sources = resources/'Sources'
     sources.mkdir()
     # Explicit allowlist: never package the workspace, downloads, account or saved jobs.
-    for name in ('crate_backend.py', 'music_sorter.py', 'build-crate', 'package-crate',
+    for name in ('crate_backend.py', 'music_links.py', 'music_sorter.py', 'build-crate', 'package-crate',
                  'requirements-crate.txt', 'requirements-package.txt', 'requirements-package-intel-macos12.txt',
                  'SHARING.md'):
         shutil.copy2(ROOT/name, sources/name)
