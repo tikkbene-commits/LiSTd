@@ -5,6 +5,21 @@ decisions, validation performed and any checks skipped. Keep this history factua
 the initial entries below summarize retained source, local records and this session,
 rather than reconstruct every past chat message.
 
+## 2026-12-25 — Import Bandcamp album and track links
+
+- User request: connect to Bandcamp; they chose importing public links.
+- Pasting (or importing a text file of) up to 20 Bandcamp album/track links builds a
+  normal import with artist, title, exact length, album and source link. Default import
+  names become the release name. Playlists, wishlists and artist pages get a clear error.
+- The import button shows "Reading tracklist…" and ignores repeat clicks while an import
+  is being created. The job link now reads "View source".
+- Validation: all Python tests pass (new cases for links, durations, various-artists
+  titles, dead links and unreadable pages). A real album plus track link imported 25
+  tracks into a temporary folder; no downloads were started. `./build-crate` succeeded
+  and the source type-checks for x86_64 macOS 12.0.
+- Not tested: clicking through the import in the app window, a real compilation or
+  custom-domain release, and the packaged downloads, which were not rebuilt.
+
 ## 2026-12-25 — Separate Intel macOS 12 download
 
 - User request: a version for their 2016 15-inch MacBook Pro (quad-core Intel Core i7,

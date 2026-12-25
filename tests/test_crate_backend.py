@@ -1,5 +1,6 @@
 import csv
 import contextlib
+import html
 import io
 import json
 from pathlib import Path
@@ -13,6 +14,55 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import crate_backend as crate
 import music_sorter as sorter
+
+
+class BandcampTests(unittest.TestCase):
+    def page(self, tracks, artist='Example Artist', title='Night \"Drive\" & More', kind='album'):
+        data = {'artist': artist, 'item_type': kind, 'current': {'title': title}, 'trackinfo': tracks}
+        return f'<script data-tralbum="{html.escape(json.dumps(data))}" data-other="x"></script>'
+
+    def test_only_link_lists_are_read_as_bandcamp(self):
+        self.assertEqual(crate.bandcamp_links(
+            'http://a.bandcamp.com/album/one?from=x#y\r\n\r\na.bandcamp.com/track/two/\n'
+            'https://a.bandcamp.com/album/one\nhttps://music.example.com/album/three'),
+            ['https://a.bandcamp.com/album/one', 'https://a.bandcamp.com/track/two', 'https://music.example.com/album/three'])
+        for text in ('Artist,Title\nA,B', 'A - B https://a.bandcamp.com/track/b', 'https://youtube.com/watch?v=1',
+                     'https://a.bandcamp.com/album/one\nA - B', 'https://[bad', '', 'file:///album/x'):
+            self.assertEqual(crate.bandcamp_links(text), [], text)
+        for link in ('https://bandcamp.com/fan/playlist/x', 'https://a.bandcamp.com/music', 'https://a.bandcamp.com'):
+            with self.assertRaisesRegex(ValueError, 'album or track page'):
+                crate.bandcamp_links(link)
+        with self.assertRaisesRegex(ValueError, 'up to 20'):
+            crate.bandcamp_links('\n'.join(f'https://a.bandcamp.com/track/{n}' for n in range(21)))
+
+    def test_release_becomes_a_job_with_durations(self):
+        page = self.page([{'title': 'One, Two', 'artist': None, 'duration': 111.438},
+                          {'title': 'Guest - Three', 'artist': 'Guest', 'duration': 0.0}])
+        link = 'https://a.bandcamp.com/album/one'
+        with tempfile.TemporaryDirectory() as temp, patch.object(crate, 'fetch_page', return_value=page):
+            job = crate.create_job(Path(temp), link, 'New set', 'title-artist', 320)
+            self.assertEqual([(t['artist'], t['title'], t['length']) for t in job['tracks']],
+                             [('Example Artist', 'One, Two', 111.438), ('Guest', 'Three', None)])
+            self.assertEqual(job['source'], link)
+            self.assertEqual(job['name'], 'Example Artist - Night "Drive" & More')
+            self.assertEqual(crate.create_job(Path(temp), link, 'Friday', 'title-artist', 320)['name'], 'Friday')
+
+    def test_page_errors_distinguish_dead_links_from_no_connection(self):
+        for code, output, expected in ((0, b'<html>\nok\n200', None), (0, b'gone\n404', 'HTTP 404'), (6, b'\n000', 'internet')):
+            with patch.object(crate.subprocess, 'run', return_value=subprocess.CompletedProcess([], code, output, b'')):
+                if expected:
+                    with self.assertRaisesRegex(ValueError, expected):
+                        crate.fetch_page('https://a.bandcamp.com/album/one')
+                else:
+                    self.assertEqual(crate.fetch_page('https://a.bandcamp.com/album/one'), '<html>\nok')
+
+    def test_various_artists_titles_are_split_and_bad_pages_rejected(self):
+        page = self.page([{'title': 'A - B - C', 'duration': 5}], artist='Various Artists')
+        track = crate.bandcamp_release('u', page)[1][0]
+        self.assertEqual((track['Artist'], track['Title']), ('A', 'B - C'))
+        for bad in ('<html>Client Challenge</html>', '<a data-tralbum="{oops">', '<a data-tralbum="[]">', self.page([])):
+            with self.assertRaisesRegex(ValueError, 'No track list'):
+                crate.bandcamp_release('u', bad)
 
 
 class AccountTests(unittest.TestCase):

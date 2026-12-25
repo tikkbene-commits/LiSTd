@@ -4,6 +4,7 @@ import csv
 import contextlib
 import difflib
 import fcntl
+import html
 import io
 import json
 import math
@@ -21,7 +22,7 @@ import time
 import unicodedata
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import music_sorter as sorter
 
@@ -232,7 +233,100 @@ def parse_tracklist(text, order='artist-title'):
     return rows, fields
 
 
+BANDCAMP_LINKS = 20
+DEFAULT_NAMES = {'', 'New set', 'New import', 'Untitled import'}
+
+
+def bandcamp_links(text):
+    """Return the links when every line is a Bandcamp page (or an album/track page on a custom domain)."""
+    links = []
+    for line in text.lstrip('\ufeff').split('\n'):
+        line = line.strip()
+        if not line:
+            continue
+        if re.search(r'\s', line):
+            return []
+        try:
+            url = urlsplit(line if '://' in line else 'https://'+line)
+            host = (url.hostname or '').casefold()
+        except ValueError:
+            return []
+        bandcamp = host == 'bandcamp.com' or host.endswith('.bandcamp.com')
+        release = re.fullmatch(r'/(?:album|track)/[^/]+/?', url.path)
+        if url.scheme not in ('http', 'https') or not (bandcamp or '://' in line and '.' in host and release):
+            return []
+        if not release or host == 'bandcamp.com':
+            raise ValueError('Use the link of a Bandcamp album or track page. Playlists, wishlists and '
+                             'artist pages are not supported.')
+        # Drop tracking queries and any user/port part; pages are always read over HTTPS.
+        links.append(f'https://{host}{url.path.rstrip("/")}')
+    links = list(dict.fromkeys(links))
+    if len(links) > BANDCAMP_LINKS:
+        raise ValueError(f'Paste up to {BANDCAMP_LINKS} Bandcamp links at a time.')
+    return links
+
+
+def fetch_page(url):
+    # macOS curl uses the system certificates, which the bundled Python does not have.
+    done = subprocess.run(['/usr/bin/curl', '--disable', '--silent', '--location', '--compressed',
+                           '--proto', '=https', '--max-redirs', '5', '--max-time', '25',
+                           '--max-filesize', '10000000', '--user-agent', 'Mozilla/5.0 (Macintosh)',
+                           '--write-out', '\n%{http_code}', '--', url],
+                          stdin=subprocess.DEVNULL, capture_output=True)
+    if done.returncode:
+        raise ValueError(f'Could not reach {url}. Check your internet connection and try again.')
+    page, _, status = done.stdout.decode('utf-8', 'replace').rpartition('\n')
+    if status != '200':
+        raise ValueError(f'{url} could not be opened (HTTP {status}). Check the link, or try again in a minute.')
+    return page
+
+
+def bandcamp_release(url, page):
+    """Read the release title and tracks that a public album or track page publishes for its player."""
+    def clean(value):
+        return ' '.join(value.split()) if isinstance(value, str) else ''
+
+    match = re.search(r'\sdata-tralbum=(["\'])(.*?)\1', page, re.S)
+    try:
+        data = json.loads(html.unescape(match[2])) if match else {}
+        release = clean((data.get('current') or {}).get('title'))
+        album_artist = clean(data.get('artist'))
+        tracks = []
+        for info in data.get('trackinfo') or []:
+            title, artist = clean(info.get('title')), clean(info.get('artist'))
+            if artist and title.casefold().startswith(artist.casefold()+' - '):
+                title = title[len(artist)+3:].strip()
+            elif not artist and normalize(album_artist) in ('various', 'various artists', 'va') and ' - ' in title:
+                artist, title = (part.strip() for part in title.split(' - ', 1))
+            artist = artist or album_artist
+            if artist and title:
+                # Unstreamable tracks report 0; leave those lengths unknown.
+                tracks.append({'Artist': artist, 'Title': title, 'Length': info.get('duration') or '',
+                               'Album': release if data.get('item_type') == 'album' else '', 'SourceURL': url})
+    except (ValueError, TypeError, AttributeError):
+        tracks = []
+    if not tracks:
+        raise ValueError(f'No track list was found at {url}. It may not be a Bandcamp release, or the page has changed.')
+    return f'{album_artist} - {release}' if album_artist and release else release or 'Bandcamp', tracks
+
+
+def bandcamp_tracklist(links):
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        releases = [bandcamp_release(url, page) for url, page in zip(links, pool.map(fetch_page, links))]
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=['Artist', 'Title', 'Length', 'Album', 'SourceURL'])
+    writer.writeheader()
+    for _, tracks in releases:
+        writer.writerows(tracks)
+    name = releases[0][0] + (f' + {len(releases)-1} more' if len(releases) > 1 else '')
+    return output.getvalue(), name
+
+
 def create_job(root, text, name, order, minimum):
+    links = bandcamp_links(text)
+    if links:
+        text, release = bandcamp_tracklist(links)
+        name = release if name.strip() in DEFAULT_NAMES else name
     rows, fields = parse_tracklist(text, order)
     job = {'id': uuid.uuid4().hex[:12], 'name': name.strip() or 'Untitled import',
            'created': time.time(), 'status': 'queued', 'minimum': minimum, 'tracks': rows,

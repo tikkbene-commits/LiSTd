@@ -126,6 +126,10 @@ For plain text, explicitly select the correct artist/title order. This example u
 0:04:20 Night Drive - Another Artist
 ```
 
+You can also paste public **Bandcamp album or track links**, one per line. LiStD reads
+the artist, titles and lengths from each page, then searches Soulseek as usual. This
+needs LiStD built from the current source; it is not in the published downloads yet.
+
 For CSV, use named columns. `Length` here is the **full track duration in seconds**:
 
 ```csv

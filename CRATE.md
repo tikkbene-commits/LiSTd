@@ -187,6 +187,19 @@ Imports queue within the running app. Stop cancels the current import. Closing
 the last window quits the app and requests cancellation of running imports.
 Interrupted imports remain available for Retry unfinished on reopening.
 
+### Bandcamp links
+
+Paste the link of a public Bandcamp album or track instead of a tracklist, one per
+line, up to 20. LiStD reads the artist, titles and track lengths from the page and
+creates a normal import. **Text order** is not used. If you leave the default import
+name, the release name is used. Album and track links on an artist's own domain also
+work when they include `https://`.
+
+No Bandcamp sign-in is used, and no audio comes from Bandcamp: tracks are searched
+through Soulseek like any other import. Playlists (which need a signed-in fan account),
+wishlists, purchases and artist pages are not supported. Reading a link depends on
+Bandcamp's page layout and can stop working if it changes.
+
 ## What happens automatically
 
 1. Reuse a matching, qualifying file already in the local catalog or `juan music`.

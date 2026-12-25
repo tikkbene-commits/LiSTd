@@ -312,6 +312,17 @@ When changing behavior, follow its callers across the Swift UI, backend, organiz
 tests and docs. For folder changes, preserve the catalog IDs, manual overrides,
 recovery history, import paths and app-owned Sockseek index paths together.
 
+## Bandcamp link imports
+
+`create_job` checks `bandcamp_links(text)` first: only when every nonempty line is a link
+does it fetch pages and replace the text with CSV (`Artist,Title,Length,Album,SourceURL`);
+everything then follows the normal CSV path, and `original.txt` holds that CSV. Data comes
+from the page's `data-tralbum` attribute (undocumented; may change). `fetch_page` uses
+`/usr/bin/curl` because the frozen Python has no CA certificates. A zero duration means
+unknown. No Bandcamp account, cookies or audio are used. Bandcamp playlists require a
+signed-in fan account and are rejected with a message, as are artist/wishlist pages.
+The user chose link import over purchase downloads and buy links (2026-12-25).
+
 ## Download and sorting contract
 
 1. Imports persist their original text/CSV and parsed rows. Check existing qualifying
