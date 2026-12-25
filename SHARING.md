@@ -67,6 +67,25 @@ Signing and ZIP creation happen in system temporary storage so Desktop sync cann
 add Finder metadata while the app is being sealed. Only the finished ZIP is copied
 to release/.
 
+### Separate Intel macOS 12 download
+
+`./package-crate --intel-macos12` builds `release/LiStD-Mac-Intel-macOS12.zip` from the
+same source, for Intel Macs that stop at macOS 12 Monterey. The universal download is
+unchanged. This variant:
+
+- compiles only an x86_64 executable with a macOS 12.0 deployment target
+  (`LSMinimumSystemVersion` 12.0, `LiSTdVariant` `intel-macos12` in Info.plist);
+- freezes the backend with python-build-standalone CPython 3.12.16 (SHA-256 pinned,
+  macOS 10.15+), because Apple's command-line-tools Python 3.9 requires macOS 14;
+- installs wheels chosen for `macosx_12_0_x86_64` from
+  `requirements-package-intel-macos12.txt`, which keeps the main runtime pins and pins
+  SciPy/scikit-learn/soundfile/soxr to the versions the main app is tested with;
+- builds FFmpeg with a macOS 12.0 deployment target in its own cache folder;
+- uses the same Sockseek 3.0.6 osx-x64 archive, which already targets macOS 12.
+
+The package check reads the expected architectures and minimum macOS from the bundle,
+so it audits either download.
+
 The package check rejects external dylib links, missing architecture slices,
 escaping symlinks, newer declared minimum OS versions and saved user-state files.
 It copies the app to a path containing spaces and Unicode, then tests both runtimes

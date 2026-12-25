@@ -19,6 +19,11 @@ The Intel runtime has been checked under Rosetta on Apple Silicon. Testing on a
 physical Intel Mac and a macOS 14 installation is still pending; the
 [validation record](STANDALONE_QA.md) gives the current coverage.
 
+**Intel Mac on macOS 12 Monterey?** Use the separate
+[**LiStD-Mac-Intel-macOS12.zip**](https://github.com/tikkbene-commits/LiSTd/releases/download/v1.5.0-intel-macos12/LiStD-Mac-Intel-macOS12.zip) instead, then follow the same steps below.
+It is for Intel Macs that cannot update past macOS 12, such as a 2016–2017 MacBook Pro.
+See the [README section](README.md#intel-mac-on-macos-12-monterey) for its small differences.
+
 ## 1. Download the app
 
 Open [Releases](https://github.com/tikkbene-commits/LiSTd/releases/latest) and download
