@@ -5,6 +5,25 @@ decisions, validation performed and any checks skipped. Keep this history factua
 the initial entries below summarize retained source, local records and this session,
 rather than reconstruct every past chat message.
 
+## 2026-12-25 — Import Spotify, YouTube, SoundCloud, Apple Music and Deezer links
+
+- User request: paste public links from Spotify, YouTube and similar services.
+- `music_links.py` (new, also in the packaged source list) reads each service's public page
+  and now holds the Bandcamp reader too. Up to 20 links and 500 tracks; services can be mixed.
+- YouTube/SoundCloud mixes use the timestamped tracklist in their description, following
+  **Text order**. Uploads over 20 minutes without one are refused with an explanation.
+- Tracks that could not be read are counted in the import name, e.g. "(100 of 150 tracks)":
+  Spotify's public player lists at most 100. Spotify searches use the first artist.
+- Page loads stop when a transfer stalls, instead of after a fixed 25 seconds.
+- Not supported: Beatport (blocks automated reads), Tidal (tested public pages returned
+  404), private playlists and Bandcamp playlists.
+- Validation: all 58 Python tests pass. Real links from all six services were read,
+  including a 150-track Spotify playlist (first 100) and a 182-video YouTube playlist (181).
+  `./build-crate` succeeded and the source type-checks for x86_64 macOS 12.0.
+- Not tested: clicking through the import in the app window, Soulseek searches for imported
+  links, a live mix with a timestamped description (canned data only), short share links
+  (such as spotify.link), and the packaged downloads, which were not rebuilt.
+
 ## 2026-12-25 — Import Bandcamp album and track links
 
 - User request: connect to Bandcamp; they chose importing public links.
