@@ -1,5 +1,9 @@
 #!/usr/bin/python3
-"""Build one self-contained Intel and Apple Silicon sharing archive."""
+"""Build a self-contained sharing archive.
+
+`./package-crate` builds the universal Intel/Apple Silicon download for macOS 14+.
+`./package-crate --intel-macos12` builds the separate Intel-only download for macOS 12+.
+"""
 import hashlib
 import atexit
 import json
@@ -8,16 +12,26 @@ import plistlib
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent
 BUILD = Path.home()/'Library/Caches/LiSTdBuild'
 UPSTREAM = BUILD/'upstream'
-ARCHITECTURES = ('arm64', 'x86_64')
+VARIANTS = {
+    'universal': dict(architectures=('arm64', 'x86_64'), minimum='14.0', archive='LiStD-Mac.zip',
+                      requirements='requirements-package.txt', suffix=''),
+    # Apple's Python 3.9 needs macOS 14, so this variant freezes a standalone Python 3.12.
+    'intel-macos12': dict(architectures=('x86_64',), minimum='12.0', archive='LiStD-Mac-Intel-macOS12.zip',
+                          requirements='requirements-package-intel-macos12.txt', suffix='-macos12'),
+}
+STANDALONE_PYTHON = ('https://github.com/astral-sh/python-build-standalone/releases/download/20261215/'
+                     'cpython-3.12.16+20261215-x86_64-apple-darwin-install_only.tar.gz',
+                     'b97d29d167d50b9e266b853edfcf8a2ff7923fb063cdf72c7e8f62e4ea9fc2f6')
 FFMPEG_FLAGS = [
-    '--arch=arm64', '--cc=/usr/bin/clang', '--extra-cflags=-mmacosx-version-min=14.0',
-    '--extra-ldflags=-mmacosx-version-min=14.0', '--disable-autodetect', '--disable-network',
+    '--arch=arm64', '--cc=/usr/bin/clang', '--extra-cflags=-mmacosx-version-min=MINIMUM',
+    '--extra-ldflags=-mmacosx-version-min=MINIMUM', '--disable-autodetect', '--disable-network',
     '--disable-doc', '--disable-debug', '--disable-avdevice', '--disable-swscale',
     '--disable-videotoolbox', '--disable-audiotoolbox', '--disable-everything',
     '--enable-ffmpeg', '--enable-ffprobe', '--enable-protocol=file,pipe',
@@ -42,7 +56,43 @@ def fetch(url, path, digest=None):
         raise ValueError(f'Checksum failed: {path.name}. Remove it and retry.')
 
 
+def macos12_python():
+    """A build environment whose Python and libraries all run on macOS 12 Intel."""
+    url, digest = STANDALONE_PYTHON
+    archive = UPSTREAM/url.rsplit('/', 1)[1]
+    fetch(url, archive, digest)
+    interpreter = UPSTREAM/'py312-x86_64'
+    if not (interpreter/'bin/python3.12').exists():
+        interpreter.mkdir(exist_ok=True)
+        run('/usr/bin/tar', '-xzf', archive, '--strip-components', '1', '-C', interpreter)
+    environment = BUILD/'python-x86_64-macos12'
+    python = environment/'bin/python'
+    # Start clean each build: pip --target leaves an older version's metadata behind,
+    # which would mislabel the bundled license notices.
+    shutil.rmtree(environment, ignore_errors=True)
+    run('/usr/bin/arch', '-x86_64', interpreter/'bin/python3.12', '-m', 'venv', environment)
+    # Choose wheels by the macOS 12 Intel target, not by this build Mac's newer macOS.
+    run('/usr/bin/arch', '-x86_64', python, '-m', 'pip', 'install', '--only-binary=:all:',
+        '--platform', 'macosx_12_0_x86_64', '--python-version', '3.12', '--implementation', 'cp',
+        '--abi', 'cp312', '--target', environment/'lib/python3.12/site-packages',
+        '-r', VARIANTS['intel-macos12']['requirements'])
+    return python
+
+
+def build_macos12_executable():
+    """Compile the Intel app executable for macOS 12 from the same Swift sources."""
+    output = BUILD/'swift-intel-macos12'
+    output.mkdir(parents=True, exist_ok=True)
+    sources = sorted(path for path in (ROOT/'native').glob('*.swift') if not path.name.startswith('Make'))
+    run('/usr/bin/swiftc', '-swift-version', '5', '-O', '-parse-as-library', '-target', 'x86_64-apple-macosx12.0',
+        *sources, '-o', output/'LiStD')
+    return output/'LiStD'
+
+
 def main():
+    variant_name = 'intel-macos12' if '--intel-macos12' in sys.argv[1:] else 'universal'
+    variant = VARIANTS[variant_name]
+    architectures, minimum, suffix = variant['architectures'], variant['minimum'], variant['suffix']
     os.chdir(ROOT)
     if os.uname().machine != 'arm64':
         raise SystemExit('Build the universal app on Apple Silicon with Rosetta and Apple command-line tools.')
@@ -64,26 +114,33 @@ def main():
     shutil.copy2(ROOT/'native/Assets/ReadMe.txt', payload/'READ ME FIRST.txt')
     app = payload/'LiStD.app'
     (app/'Contents/MacOS').mkdir(parents=True)
-    shutil.copy2(ROOT/'LiStD.app/Contents/MacOS/LiStD', app/'Contents/MacOS/LiStD')
+    executable = build_macos12_executable() if variant_name == 'intel-macos12' else ROOT/'LiStD.app/Contents/MacOS/LiStD'
+    shutil.copy2(executable, app/'Contents/MacOS/LiStD')
     shutil.copy2(ROOT/'LiStD.app/Contents/Info.plist', app/'Contents/Info.plist')
     plist_path = app/'Contents/Info.plist'
     plist = plistlib.loads(plist_path.read_bytes())
     plist['LiSTdStandalone'] = True
+    plist['LSMinimumSystemVersion'] = minimum
+    if variant_name != 'universal':
+        plist['LiSTdVariant'] = variant_name
     plist_path.write_bytes(plistlib.dumps(plist))
     resources = app/'Contents/Resources'
     resources.mkdir()
     for icon in ('EarIcon.icns', 'Crate.icns', 'CrateSilverwave.icns'):
         shutil.copy2(ROOT/'LiStD.app/Contents/Resources'/icon, resources/icon)
     backend = resources/'backend'
-    for architecture in ARCHITECTURES:
+    for architecture in architectures:
         prefix = ['/usr/bin/arch', '-'+architecture]
-        environment = BUILD/('python-'+architecture)
-        python = environment/'bin/python'
-        if not python.exists():
-            run(*prefix, '/usr/bin/python3', '-m', 'venv', environment)
-        run(*prefix, python, '-m', 'pip', 'install', '-r', 'requirements-package.txt')
-        work = BUILD/('freeze-work' if architecture == 'arm64' else 'freeze-work-x86_64')
-        dist = BUILD/('frozen' if architecture == 'arm64' else 'frozen-x86_64')
+        if variant_name == 'intel-macos12':
+            python = macos12_python()
+        else:
+            environment = BUILD/('python-'+architecture)
+            python = environment/'bin/python'
+            if not python.exists():
+                run(*prefix, '/usr/bin/python3', '-m', 'venv', environment)
+            run(*prefix, python, '-m', 'pip', 'install', '-r', 'requirements-package.txt')
+        work = BUILD/(('freeze-work' if architecture == 'arm64' else 'freeze-work-x86_64')+suffix)
+        dist = BUILD/(('frozen' if architecture == 'arm64' else 'frozen-x86_64')+suffix)
         run(*prefix, python, '-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir', '--name', 'listd-backend',
             '--copy-metadata', 'librosa', '--copy-metadata', 'numpy',
             '--copy-metadata', 'numba', '--copy-metadata', 'llvmlite',
@@ -94,12 +151,12 @@ def main():
         shutil.copytree(dist/'listd-backend', destination, symlinks=True)
 
         # Homebrew's FFmpeg can require a newer macOS and nonportable dylibs.
-        ffmpeg = UPSTREAM/('ffmpeg-8.0' if architecture == 'arm64' else 'ffmpeg-8.0-x86_64')
-        flags = list(FFMPEG_FLAGS)
+        ffmpeg = UPSTREAM/(('ffmpeg-8.0' if architecture == 'arm64' else 'ffmpeg-8.0-x86_64')+suffix)
+        flags = [flag.replace('MINIMUM', minimum) for flag in FFMPEG_FLAGS]
         flags[0] = '--arch='+architecture
         if architecture == 'x86_64':
-            flags += ['--disable-x86asm', '--extra-cflags=-arch x86_64 -mmacosx-version-min=14.0',
-                      '--extra-ldflags=-arch x86_64 -mmacosx-version-min=14.0']
+            flags += ['--disable-x86asm', f'--extra-cflags=-arch x86_64 -mmacosx-version-min={minimum}',
+                      f'--extra-ldflags=-arch x86_64 -mmacosx-version-min={minimum}']
         flags_file = ffmpeg/'.listd-flags.json'
         if (not (ffmpeg/'ffmpeg').exists() or not (ffmpeg/'ffprobe').exists()
                 or not flags_file.exists() or json.loads(flags_file.read_text()) != flags):
@@ -130,7 +187,8 @@ def main():
     sources.mkdir()
     # Explicit allowlist: never package the workspace, downloads, account or saved jobs.
     for name in ('crate_backend.py', 'music_sorter.py', 'build-crate', 'package-crate',
-                 'requirements-crate.txt', 'requirements-package.txt', 'SHARING.md'):
+                 'requirements-crate.txt', 'requirements-package.txt', 'requirements-package-intel-macos12.txt',
+                 'SHARING.md'):
         shutil.copy2(ROOT/name, sources/name)
     shutil.copytree(ROOT/'native', sources/'native', ignore=shutil.ignore_patterns('.DS_Store'))
     shutil.copytree(ROOT/'scripts', sources/'scripts', ignore=shutil.ignore_patterns('__pycache__'))
@@ -155,7 +213,7 @@ def main():
                 run('/usr/bin/codesign', '--force', '--sign', identity, *signing, path)
     run('/usr/bin/codesign', '--force', '--deep', '--sign', identity, *signing, app)
     run('/usr/bin/codesign', '--verify', '--deep', '--strict', app)
-    zip_path = staging/'LiStD-Mac.zip'
+    zip_path = staging/variant['archive']
     run('/usr/bin/ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', payload, zip_path)
     if profile:
         result = subprocess.check_output(['/usr/bin/xcrun', 'notarytool', 'submit', str(zip_path),

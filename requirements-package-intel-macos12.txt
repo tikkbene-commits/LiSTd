@@ -1,0 +1,12 @@
+# Separate Intel macOS 12 download (./package-crate --intel-macos12).
+# Same pinned runtime as the main app, frozen with standalone Python 3.12 because
+# Apple's Python 3.9 needs macOS 14. The indirect libraries are pinned to the
+# versions the main app is tested with, so both downloads analyse audio alike.
+-r requirements-package.txt
+scipy==1.13.1
+scikit-learn==1.6.1
+soundfile==0.13.1
+soxr==1.1.0
+audioread==3.1.0
+joblib==1.5.3
+threadpoolctl==3.7.0

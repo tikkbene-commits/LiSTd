@@ -414,6 +414,7 @@ struct CrateView: View {
         }
         }
         .tint(skin.accent)
+        .overlay(alignment: .bottom) { FirstOpenNote() }
         .frame(minWidth: 800, minHeight: skin.isArtwork ? 720 : skin == .silverwave ? 680 : 620)
         .toolbar {
             ToolbarItem(placement: .automatic) {
@@ -1112,6 +1113,39 @@ struct LabelEditor: View {
                     .disabled(track.genre.trimmingCharacters(in: .whitespaces).isEmpty || track.vibe.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }.padding(28).frame(width: 420)
+    }
+}
+
+/// A one-time note shown only by the Intel macOS 12 download, the first time it opens.
+struct FirstOpenNote: View {
+    @AppStorage("listd.firstOpenNoteShown") private var shown = false
+    @State private var visible = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let enabled = Bundle.main.object(forInfoDictionaryKey: "LiSTdVariant") as? String == "intel-macos12"
+
+    var body: some View {
+        ZStack {
+            if visible {
+                Text("made for baby huggskiisses<3")
+                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .padding(.horizontal, 18).padding(.vertical, 10)
+                    .background(.regularMaterial, in: Capsule())
+                    .shadow(color: .black.opacity(0.25), radius: 8, y: 2)
+                    .onTapGesture { hide() }
+                    .transition(.opacity)
+            }
+        }
+        .padding(.bottom, 28)
+        .onAppear {
+            guard enabled, !shown else { return }
+            shown = true
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.6).delay(0.8)) { visible = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { hide() }
+        }
+    }
+
+    private func hide() {
+        withAnimation(reduceMotion ? nil : .easeIn(duration: 0.8)) { visible = false }
     }
 }
 
