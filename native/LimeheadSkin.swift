@@ -574,11 +574,12 @@ private struct LimeFader: View {
         })
         .focusable()
         .focused($focused)
-        .focusEffectDisabled()
-        .onKeyPress(.upArrow) { set(value + step); return .handled }
-        .onKeyPress(.rightArrow) { set(value + step); return .handled }
-        .onKeyPress(.downArrow) { set(value - step); return .handled }
-        .onKeyPress(.leftArrow) { set(value - step); return .handled }
+        .hiddenFocusEffect()
+        .arrowKeys(
+                   up: { set(value + step) },
+                   down: { set(value - step) },
+                   left: { set(value - step) },
+                   right: { set(value + step) })
         .accessibilityElement()
         .accessibilityLabel(name)
         .accessibilityValue(describe(value))
@@ -762,8 +763,9 @@ struct LimePlayer: View {
                 scrub = nil
             })
         .focusable(deck.loaded)
-        .onKeyPress(.leftArrow) { deck.seek(to: deck.position - 5); return .handled }
-        .onKeyPress(.rightArrow) { deck.seek(to: deck.position + 5); return .handled }
+        .arrowKeys(
+                   left: { deck.seek(to: deck.position - 5) },
+                   right: { deck.seek(to: deck.position + 5) })
         .accessibilityElement()
         .accessibilityLabel("Deck \(deckName) position")
         .accessibilityValue("\(CratePlayer.clock(deck.position)) of \(CratePlayer.clock(deck.duration))")
@@ -878,7 +880,7 @@ struct LimePlayer: View {
                     Text("No tracks in this view").font(rowFont).foregroundStyle(P.label)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    ScrollView(.vertical) {
+                    ScrollView(.vertical, showsIndicators: false) {
                         LazyVStack(spacing: 0) {
                             ForEach(tracks) { track in
                                 let current = track.path == target.path
@@ -900,7 +902,7 @@ struct LimePlayer: View {
                                 .help("\(track.artist.isEmpty ? "Unknown artist" : track.artist) — \(track.title). Click to load into deck \(loadIntoB ? "B" : "A"), paused.")
                             }
                         }
-                    }.scrollIndicators(.never)
+                    }
                 }
             }, list.midX, list.midY, list.width, list.height, s)
         }

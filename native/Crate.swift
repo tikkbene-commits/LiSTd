@@ -436,7 +436,7 @@ struct CrateView: View {
             if skin == .technical { prepareTechnical() }
             if skin == .limehead { limeMixer.attach(player, deckB) }
         }
-        .onChange(of: skin) { old, value in
+        .onValueChange(of: skin) { old, value in
             updateDockIcon()
             applyAppearance(value)
             if old == .limehead { limeMixer.detach() }
@@ -444,8 +444,8 @@ struct CrateView: View {
             if value == .limehead { limeMixer.attach(player, deckB) }
             if !value.isDualDeck, deckB.isPlaying { deckB.toggle() }
         }
-        .onChange(of: player.path) { _, _ in if skin == .technical { analyzeDeck(player) } }
-        .onChange(of: deckB.path) { _, _ in if skin == .technical { analyzeDeck(deckB) } }
+        .onValueChange(of: player.path) { _, _ in if skin == .technical { analyzeDeck(player) } }
+        .onValueChange(of: deckB.path) { _, _ in if skin == .technical { analyzeDeck(deckB) } }
         .onReceive(timer) { _ in model.poll() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in model.stopAll() }
@@ -566,7 +566,7 @@ struct CrateView: View {
             }
             Picker("View", selection: $collectionView) {
                 ForEach(["All tracks", "Download folder", "Import / tracklist", "Genre", "Artist"], id: \.self) { Text($0) }
-            }.onChange(of: collectionView) { _, _ in collectionGroup = "" }
+            }.onValueChange(of: collectionView) { _, _ in collectionGroup = "" }
             if collectionView != "All tracks" {
                 Picker(collectionView, selection: $collectionGroup) {
                     Text("All groups").tag("")
@@ -577,41 +577,70 @@ struct CrateView: View {
                 ForEach(["Track title", "Artist", "BPM", "Most recently added"], id: \.self) { Text($0) }
             }
             TextField("Search this view", text: $search).textFieldStyle(.roundedBorder)
-            Table(of: LibraryTrack.self, selection: $technicalSelection) {
-                TableColumn("Track") { track in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(track.title).lineLimit(1)
-                        Text("\(track.artist.isEmpty ? "Unknown artist" : track.artist) · \(track.genre)")
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }.padding(.vertical, 5).help("\(track.artist) — \(track.title) / \(track.genre)")
-                }.width(max(80, geometry.size.width - (skin.isDualDeck ? 200 : 224)))
-                TableColumn("BPM") { track in Text(track.bpm.map { String(format: "%.1f", $0) } ?? "—").monospacedDigit() }.width(44)
-                TableColumn("Deck") { track in
-                    HStack(spacing: 5) {
-                        if skin.isDualDeck {
-                            Button("A") { loadDeck(player, track: track) }.help("Load \(track.title) into deck A, paused").accessibilityLabel("Load \(track.title) into deck A")
-                            Button("B") { loadDeck(deckB, track: track) }.help("Load \(track.title) into deck B, paused").accessibilityLabel("Load \(track.title) into deck B")
-                        } else {
-                            Button("Load track") { loadDeck(player, track: track) }
-                                .help("Load \(track.title) into the visible deck, paused")
-                                .accessibilityLabel("Load \(track.title) into the visible deck")
+            let trackWidth = max(80, geometry.size.width - (skin.isDualDeck ? 200 : 224))
+            Group {
+                if #available(macOS 13, *) {
+                    Table(of: LibraryTrack.self, selection: $technicalSelection) {
+                        TableColumn("Track") { track in trackCell(track) }.width(trackWidth)
+                        TableColumn("BPM") { track in bpmCell(track) }.width(44)
+                        TableColumn("Deck") { track in deckCell(track) }.width(skin.isDualDeck ? 72 : 96)
+                    } rows: {
+                        ForEach(filtered) { track in
+                            TableRow(track).itemProvider { NSItemProvider(object: URL(fileURLWithPath: track.path) as NSURL) }
+                                .contextMenu { trackMenu(track) }
                         }
-                    }.buttonStyle(.bordered).controlSize(.small)
-                }.width(skin.isDualDeck ? 72 : 96)
-            } rows: {
-                ForEach(filtered) { track in
-                    TableRow(track).itemProvider { NSItemProvider(object: URL(fileURLWithPath: track.path) as NSURL) }
-                        .contextMenu {
-                            Button("Show in Finder") { model.reveal(track.path) }
-                            Button("Play in LiStD") { player.play(path: track.path, title: track.title, artist: track.artist) }
-                            Button("Edit genre & vibe…") { model.editing = EditTrack(id: track.id, title: track.title, genre: track.genre, vibe: track.vibe) }
-                                .disabled(model.working || model.jobs.contains { $0.status == "running" })
+                    }
+                } else {
+                    // macOS 12 has no row menus; the Track cell carries the same menu there.
+                    Table(of: LibraryTrack.self, selection: $technicalSelection) {
+                        TableColumn("Track") { track in
+                            trackCell(track).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                                .contextMenu { trackMenu(track) }
+                        }.width(trackWidth)
+                        TableColumn("BPM") { track in bpmCell(track) }.width(44)
+                        TableColumn("Deck") { track in deckCell(track) }.width(skin.isDualDeck ? 72 : 96)
+                    } rows: {
+                        ForEach(filtered) { track in
+                            TableRow(track).itemProvider { NSItemProvider(object: URL(fileURLWithPath: track.path) as NSURL) }
                         }
+                    }
                 }
             }.font(.system(size: 11)).tableStyle(.inset(alternatesRowBackgrounds: false))
             if filtered.isEmpty { Text("No tracks in this view").font(.caption).foregroundStyle(.secondary) }
         }.padding(12).frame(maxHeight: .infinity)
         }
+    }
+
+    func trackCell(_ track: LibraryTrack) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(track.title).lineLimit(1)
+            Text("\(track.artist.isEmpty ? "Unknown artist" : track.artist) · \(track.genre)")
+                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        }.padding(.vertical, 5).help("\(track.artist) — \(track.title) / \(track.genre)")
+    }
+
+    func bpmCell(_ track: LibraryTrack) -> some View {
+        Text(track.bpm.map { String(format: "%.1f", $0) } ?? "—").monospacedDigit()
+    }
+
+    func deckCell(_ track: LibraryTrack) -> some View {
+        HStack(spacing: 5) {
+            if skin.isDualDeck {
+                Button("A") { loadDeck(player, track: track) }.help("Load \(track.title) into deck A, paused").accessibilityLabel("Load \(track.title) into deck A")
+                Button("B") { loadDeck(deckB, track: track) }.help("Load \(track.title) into deck B, paused").accessibilityLabel("Load \(track.title) into deck B")
+            } else {
+                Button("Load track") { loadDeck(player, track: track) }
+                    .help("Load \(track.title) into the visible deck, paused")
+                    .accessibilityLabel("Load \(track.title) into the visible deck")
+            }
+        }.buttonStyle(.bordered).controlSize(.small)
+    }
+
+    @ViewBuilder func trackMenu(_ track: LibraryTrack) -> some View {
+        Button("Show in Finder") { model.reveal(track.path) }
+        Button("Play in LiStD") { player.play(path: track.path, title: track.title, artist: track.artist) }
+        Button("Edit genre & vibe…") { model.editing = EditTrack(id: track.id, title: track.title, genre: track.genre, vibe: track.vibe) }
+            .disabled(model.working || model.jobs.contains { $0.status == "running" })
     }
 
     func loadDeck(_ deck: CratePlayer, track: LibraryTrack) {
@@ -748,7 +777,7 @@ struct CrateView: View {
                     }
                     TextEditor(text: $text)
                         .font(.system(size: 12, design: .monospaced))
-                        .scrollContentBackground(.hidden)
+                        .hiddenScrollBackground()
                         .padding(10).frame(height: 145)
                         .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.16)))
@@ -903,7 +932,7 @@ struct CrateView: View {
                     Text(job.map { "Folders receiving tracks from \($0.name)." } ?? "Your next import will appear here.").foregroundStyle(.secondary).font(.system(size: 13))
                 }
                 if groups.isEmpty {
-                    ContentUnavailableView("No new tracks yet", systemImage: "folder", description: Text("Downloaded tracks appear here after their checks pass."))
+                    EmptyStateView(title: "No new tracks yet", systemImage: "folder", description: "Downloaded tracks appear here after their checks pass.")
                 } else {
                     ForEach(groups.keys.sorted(), id: \.self) { folder in
                         let items = groups[folder] ?? []
@@ -1090,11 +1119,27 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
-@main struct CrateApp: App {
+@main enum CrateLauncher {
+    static func main() {
+        if #available(macOS 13, *) { CrateApp.main() } else { LegacyCrateApp.main() }
+    }
+}
+
+@available(macOS 13, *)
+struct CrateApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
     var body: some Scene {
         WindowGroup("LiStD") { CrateView() }
             .defaultSize(width: 1280, height: 920)
+            .windowStyle(.titleBar)
+    }
+}
+
+/// macOS 12 has no `defaultSize`; an ideal content size gives the same first window.
+struct LegacyCrateApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
+    var body: some Scene {
+        WindowGroup("LiStD") { CrateView().frame(idealWidth: 1280, idealHeight: 920) }
             .windowStyle(.titleBar)
     }
 }
